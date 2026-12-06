@@ -5,6 +5,7 @@ require("dotenv").config();
 
 const { conectarBanco } = require("./config/database");
 const clienteRoutes = require("./routes/clienteRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/clientes", clienteRoutes);
+app.use("/api/auth", authRoutes);
 
 async function iniciarServidor() {
     await conectarBanco();
