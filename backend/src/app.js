@@ -4,16 +4,18 @@ const cors = require("cors");
 require("dotenv").config();
 
 const { conectarBanco } = require("./config/database");
+const clienteRoutes = require("./routes/clienteRoutes");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// Rota inicial para testar o servidor
 app.get("/", (req, res) => {
     res.send("API funcionando!");
 });
+
+app.use("/api/clientes", clienteRoutes);
 
 async function iniciarServidor() {
     await conectarBanco();
