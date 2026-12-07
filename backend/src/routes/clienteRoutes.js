@@ -4,10 +4,9 @@ const router = express.Router();
 
 const ClienteController = require("../controllers/ClienteController");
 
-router.get("/", ClienteController.listar);
-router.get("/:id", ClienteController.buscarPorId);
+router.get("/usuario/:usuarioId", ClienteController.buscarPorUsuario);
 router.post("/", ClienteController.criar);
-router.put("/:id", ClienteController.atualizar);
-router.delete("/:id", ClienteController.excluir);
+router.put("/usuario/:usuarioId", ClienteController.atualizar);
+router.delete("/usuario/:usuarioId", ClienteController.excluir);
 
 module.exports = router;

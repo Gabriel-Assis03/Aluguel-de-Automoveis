@@ -6,6 +6,10 @@ require("dotenv").config();
 const { conectarBanco } = require("./config/database");
 const clienteRoutes = require("./routes/clienteRoutes");
 const authRoutes = require("./routes/authRoutes");
+const automovelRoutes = require("./routes/automovelRoutes");
+const agenteRoutes = require("./routes/agenteRoutes");
+const pedidoRoutes = require("./routes/pedidoRoutes");
+const contratoRoutes = require("./routes/contratoRoutes");
 
 const app = express();
 
@@ -18,6 +22,10 @@ app.get("/", (req, res) => {
 
 app.use("/api/clientes", clienteRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/automoveis", automovelRoutes);
+app.use("/api/agentes", agenteRoutes);
+app.use("/api/pedidos", pedidoRoutes);
+app.use("/api/contratos", contratoRoutes);
 
 async function iniciarServidor() {
     await conectarBanco();

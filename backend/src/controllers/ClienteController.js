@@ -3,45 +3,61 @@ const Cliente = require("../models/Cliente");
 
 class ClienteController {
 
-    static async listar(req, res) {
+    static async buscarPorUsuario(req, res) {
         try {
-            const clientes = await Cliente.listar();
-            res.status(200).json(clientes);
-        } catch (error) {
-            res.status(500).json({ erro: error.message });
-        }
-    }
-
-    static async buscarPorId(req, res) {
-        try {
-            const cliente = await Cliente.buscarPorId(req.params.id);
+            const cliente = await Cliente.buscarPorUsuario(
+                req.params.usuarioId
+            );
 
             if (!cliente) {
                 return res.status(404).json({
-                    mensagem: "Cliente não encontrado."
+                    mensagem: "Cadastro de cliente não encontrado."
                 });
             }
 
-            res.status(200).json(cliente);
-        } catch (error) {
-            res.status(500).json({ erro: error.message });
+            res.json(cliente);
+        } catch (erro) {
+            res.status(500).json({
+                mensagem: "Erro ao buscar cadastro."
+            });
         }
     }
 
     static async criar(req, res) {
         try {
-            const { nome, email, telefone } = req.body;
+            const {
+                usuarioId,
+                nome,
+                cpf,
+                rg,
+                endereco,
+                profissao,
+                vinculosEmpregaticios
+            } = req.body;
 
-            if (!nome || !email || !telefone) {
+            if (!usuarioId || !nome || !cpf || !rg || !endereco || !profissao) {
                 return res.status(400).json({
-                    mensagem: "Preencha todos os campos."
+                    mensagem: "Preencha todos os campos obrigatórios."
+                });
+            }
+
+            if (
+                vinculosEmpregaticios &&
+                vinculosEmpregaticios.length > 3
+            ) {
+                return res.status(400).json({
+                    mensagem: "O máximo permitido são 3 vínculos empregatícios."
                 });
             }
 
             const resultado = await Cliente.criar({
+                usuarioId,
                 nome,
-                email,
-                telefone
+                cpf,
+                rg,
+                endereco,
+                profissao,
+                vinculosEmpregaticios: vinculosEmpregaticios || []
             });
 
             res.status(201).json({
@@ -49,57 +65,51 @@ class ClienteController {
                 id: resultado.insertedId
             });
 
-        } catch (error) {
-            res.status(500).json({ erro: error.message });
+        } catch (erro) {
+            res.status(500).json({
+                mensagem: erro.message || "Erro ao cadastrar cliente."
+            });
         }
     }
 
     static async atualizar(req, res) {
         try {
-            const { nome, email, telefone } = req.body;
-
-            if (!nome || !email || !telefone) {
-                return res.status(400).json({
-                    mensagem: "Preencha todos os campos."
-                });
-            }
-
-            const resultado = await Cliente.atualizar(
-                req.params.id,
-                { nome, email, telefone }
+            const resultado = await Cliente.atualizarPorUsuario(
+                req.params.usuarioId,
+                req.body
             );
 
-            if (!resultado || resultado.matchedCount === 0) {
+            if (resultado.matchedCount === 0) {
                 return res.status(404).json({
-                    mensagem: "Cliente não encontrado."
+                    mensagem: "Cadastro não encontrado."
                 });
             }
 
-            res.status(200).json({
-                mensagem: "Cliente atualizado com sucesso!"
+            res.json({ mensagem: "Cadastro atualizado com sucesso!" });
+        } catch (erro) {
+            res.status(500).json({
+                mensagem: erro.message || "Erro ao atualizar cadastro."
             });
-
-        } catch (error) {
-            res.status(500).json({ erro: error.message });
         }
     }
 
     static async excluir(req, res) {
         try {
-            const resultado = await Cliente.excluir(req.params.id);
+            const resultado = await Cliente.excluirPorUsuario(
+                req.params.usuarioId
+            );
 
-            if (!resultado || resultado.deletedCount === 0) {
+            if (resultado.deletedCount === 0) {
                 return res.status(404).json({
-                    mensagem: "Cliente não encontrado."
+                    mensagem: "Cadastro não encontrado."
                 });
             }
 
-            res.status(200).json({
-                mensagem: "Cliente excluído com sucesso!"
+            res.json({ mensagem: "Cadastro excluído com sucesso!" });
+        } catch (erro) {
+            res.status(500).json({
+                mensagem: "Erro ao excluir cadastro."
             });
-
-        } catch (error) {
-            res.status(500).json({ erro: error.message });
         }
     }
 }

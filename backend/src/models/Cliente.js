@@ -1,58 +1,47 @@
 
-const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/database");
 
 class Cliente {
-
-    static async listar() {
+    static async buscarPorUsuario(usuarioId) {
         const db = getDB();
 
-        return await db.collection("clientes")
-            .find()
-            .toArray();
-    }
-
-    static async buscarPorId(id) {
-        const db = getDB();
-
-        if (!ObjectId.isValid(id)) {
-            return null;
-        }
-
-        return await db.collection("clientes")
-            .findOne({ _id: new ObjectId(id) });
+        return await db.collection("clientes").findOne({
+            usuarioId
+        });
     }
 
     static async criar(dados) {
         const db = getDB();
 
-        return await db.collection("clientes")
-            .insertOne(dados);
-    }
-
-    static async atualizar(id, dados) {
-        const db = getDB();
-
-        if (!ObjectId.isValid(id)) {
-            return null;
+        if (dados.vinculosEmpregaticios?.length > 3) {
+            throw new Error("Máximo de 3 vínculos empregatícios.");
         }
 
-        return await db.collection("clientes")
-            .updateOne(
-                { _id: new ObjectId(id) },
-                { $set: dados }
-            );
+        return await db.collection("clientes").insertOne(dados);
     }
 
-    static async excluir(id) {
+    static async atualizarPorUsuario(usuarioId, dados) {
         const db = getDB();
 
-        if (!ObjectId.isValid(id)) {
-            return null;
+        if (dados.vinculosEmpregaticios?.length > 3) {
+            throw new Error("Máximo de 3 vínculos empregatícios.");
         }
 
-        return await db.collection("clientes")
-            .deleteOne({ _id: new ObjectId(id) });
+        delete dados.usuarioId;
+        delete dados._id;
+
+        return await db.collection("clientes").updateOne(
+            { usuarioId },
+            { $set: dados }
+        );
+    }
+
+    static async excluirPorUsuario(usuarioId) {
+        const db = getDB();
+
+        return await db.collection("clientes").deleteOne({
+            usuarioId
+        });
     }
 }
 

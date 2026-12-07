@@ -1,158 +1,248 @@
 
-import { useEffect, useState } from "react";
-
-import {
-    listarClientes,
-    cadastrarCliente,
-    atualizarCliente,
-    excluirCliente
-} from "../services/clientesService";
+import { useState } from "react";
+import { cadastrarCliente } from "../services/clientesService";
 
 function Clientes() {
-    const [clientes, setClientes] = useState([]);
-
-    const [form, setForm] = useState({
+    const [formulario, setFormulario] = useState({
         nome: "",
-        email: "",
-        telefone: ""
+        cpf: "",
+        rg: "",
+        endereco: {
+            rua: "",
+            numero: "",
+            bairro: "",
+            cidade: "",
+            estado: "",
+            cep: ""
+        },
+        profissao: "",
+        vinculosEmpregaticios: []
     });
 
-    const [editando, setEditando] = useState(null);
+    const [empregador, setEmpregador] = useState("");
+    const [rendimento, setRendimento] = useState("");
 
-    async function carregarClientes() {
-        try {
-            const dados = await listarClientes();
-            setClientes(dados);
-        } catch (error) {
-            alert(error.message);
+    function atualizarCampo(e) {
+        const { name, value } = e.target;
+
+        if (name in formulario.endereco) {
+            setFormulario({
+                ...formulario,
+                endereco: {
+                    ...formulario.endereco,
+                    [name]: value
+                }
+            });
+        } else {
+            setFormulario({
+                ...formulario,
+                [name]: value
+            });
         }
     }
 
-    useEffect(() => {
-        carregarClientes();
-    }, []);
+    function adicionarVinculo() {
+        if (!empregador || !rendimento) {
+            alert("Preencha o empregador e o rendimento.");
+            return;
+        }
 
-    function handleChange(e) {
-        setForm({
-            ...form,
-            [e.target.name]: e.target.value
+        if (formulario.vinculosEmpregaticios.length >= 3) {
+            alert("Você pode adicionar no máximo 3 vínculos.");
+            return;
+        }
+
+        setFormulario({
+            ...formulario,
+            vinculosEmpregaticios: [
+                ...formulario.vinculosEmpregaticios,
+                {
+                    empregador,
+                    rendimento: Number(rendimento)
+                }
+            ]
+        });
+
+        setEmpregador("");
+        setRendimento("");
+    }
+
+    function removerVinculo(index) {
+        setFormulario({
+            ...formulario,
+            vinculosEmpregaticios:
+                formulario.vinculosEmpregaticios.filter(
+                    (_, i) => i !== index
+                )
         });
     }
 
-    async function handleSubmit(e) {
+    async function enviarFormulario(e) {
         e.preventDefault();
 
         try {
-            if (editando) {
-                await atualizarCliente(editando, form);
-            } else {
-                await cadastrarCliente(form);
-            }
+            const usuario = JSON.parse(localStorage.getItem("usuario"));
 
-            setForm({
-                nome: "",
-                email: "",
-                telefone: ""
+            await cadastrarCliente({
+                ...formulario,
+                usuarioId: usuario._id
             });
 
-            setEditando(null);
-            carregarClientes();
+            alert("Cliente cadastrado com sucesso!");
 
-        } catch (error) {
-            alert(error.message);
-        }
-    }
+            setFormulario({
+                nome: "",
+                cpf: "",
+                rg: "",
+                endereco: {
+                    rua: "",
+                    numero: "",
+                    bairro: "",
+                    cidade: "",
+                    estado: "",
+                    cep: ""
+                },
+                profissao: "",
+                vinculosEmpregaticios: []
+            });
 
-    function iniciarEdicao(cliente) {
-        setForm({
-            nome: cliente.nome,
-            email: cliente.email,
-            telefone: cliente.telefone
-        });
-
-        setEditando(cliente._id);
-    }
-
-    async function handleExcluir(id) {
-        if (!window.confirm("Deseja excluir este cliente?")) return;
-
-        try {
-            await excluirCliente(id);
-            carregarClientes();
-        } catch (error) {
-            alert(error.message);
+        } catch (erro) {
+            alert(erro.message);
         }
     }
 
     return (
-        <main>
-            <h1>Gerenciamento de Clientes</h1>
+        <div>
+            <h1>Cadastro de Cliente</h1>
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={enviarFormulario}>
+                <h2>Dados pessoais</h2>
+
                 <input
                     name="nome"
-                    placeholder="Nome"
-                    value={form.nome}
-                    onChange={handleChange}
+                    placeholder="Nome completo"
+                    value={formulario.nome}
+                    onChange={atualizarCampo}
                     required
                 />
 
                 <input
-                    name="email"
-                    type="email"
-                    placeholder="E-mail"
-                    value={form.email}
-                    onChange={handleChange}
+                    name="cpf"
+                    placeholder="CPF"
+                    value={formulario.cpf}
+                    onChange={atualizarCampo}
                     required
                 />
 
                 <input
-                    name="telefone"
-                    placeholder="Telefone"
-                    value={form.telefone}
-                    onChange={handleChange}
+                    name="rg"
+                    placeholder="RG"
+                    value={formulario.rg}
+                    onChange={atualizarCampo}
                     required
                 />
 
-                <button type="submit">
-                    {editando ? "Salvar alterações" : "Cadastrar"}
-                </button>
+                <input
+                    name="profissao"
+                    placeholder="Profissão"
+                    value={formulario.profissao}
+                    onChange={atualizarCampo}
+                    required
+                />
 
-                {editando && (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setEditando(null);
-                            setForm({
-                                nome: "",
-                                email: "",
-                                telefone: ""
-                            });
-                        }}
-                    >
-                        Cancelar
-                    </button>
+                <h2>Endereço</h2>
+
+                <input
+                    name="rua"
+                    placeholder="Rua"
+                    value={formulario.endereco.rua}
+                    onChange={atualizarCampo}
+                    required
+                />
+
+                <input
+                    name="numero"
+                    placeholder="Número"
+                    value={formulario.endereco.numero}
+                    onChange={atualizarCampo}
+                    required
+                />
+
+                <input
+                    name="bairro"
+                    placeholder="Bairro"
+                    value={formulario.endereco.bairro}
+                    onChange={atualizarCampo}
+                    required
+                />
+
+                <input
+                    name="cidade"
+                    placeholder="Cidade"
+                    value={formulario.endereco.cidade}
+                    onChange={atualizarCampo}
+                    required
+                />
+
+                <input
+                    name="estado"
+                    placeholder="Estado"
+                    value={formulario.endereco.estado}
+                    onChange={atualizarCampo}
+                    required
+                />
+
+                <input
+                    name="cep"
+                    placeholder="CEP"
+                    value={formulario.endereco.cep}
+                    onChange={atualizarCampo}
+                    required
+                />
+
+                <h2>Vínculos empregatícios</h2>
+
+                {formulario.vinculosEmpregaticios.map((vinculo, index) => (
+                    <div key={index}>
+                        <p>
+                            {vinculo.empregador} - R$ {vinculo.rendimento}
+                        </p>
+
+                        <button
+                            type="button"
+                            onClick={() => removerVinculo(index)}
+                        >
+                            Remover
+                        </button>
+                    </div>
+                ))}
+
+                {formulario.vinculosEmpregaticios.length < 3 && (
+                    <div>
+                        <input
+                            placeholder="Nome do empregador"
+                            value={empregador}
+                            onChange={(e) => setEmpregador(e.target.value)}
+                        />
+
+                        <input
+                            type="number"
+                            placeholder="Rendimento mensal"
+                            value={rendimento}
+                            onChange={(e) => setRendimento(e.target.value)}
+                        />
+
+                        <button type="button" onClick={adicionarVinculo}>
+                            Adicionar vínculo
+                        </button>
+                    </div>
                 )}
+
+                <br />
+
+                <button type="submit">Cadastrar cliente</button>
             </form>
-
-            <h2>Clientes cadastrados</h2>
-
-            {clientes.map(cliente => (
-                <div key={cliente._id}>
-                    <h3>{cliente.nome}</h3>
-                    <p>{cliente.email}</p>
-                    <p>{cliente.telefone}</p>
-
-                    <button onClick={() => iniciarEdicao(cliente)}>
-                        Editar
-                    </button>
-
-                    <button onClick={() => handleExcluir(cliente._id)}>
-                        Excluir
-                    </button>
-                </div>
-            ))}
-        </main>
+        </div>
     );
 }
 
