@@ -1,67 +1,40 @@
+import { useState } from "react";
 
-import { useEffect, useState } from "react";
-
+import { useDados } from "../hooks/useDados";
 import { listarAutomoveis } from "../services/automoveisService";
 import {
     criarPedido,
-    listarPedidosCliente,
+    listarMeusPedidos,
     cancelarPedido,
     atualizarPedido
 } from "../services/pedidosService";
+import { formatarData, formatarDataHora } from "../utils/formatar";
 
-const CLIENTES_URL = "http://localhost:3001/api/clientes";
+const INICIAL = { pedidos: [], automoveis: [] };
 
-function Pedidos({ usuario }) {
-    const [cliente, setCliente] = useState(null);
-    const [automoveis, setAutomoveis] = useState([]);
-    const [pedidos, setPedidos] = useState([]);
+function buscarDados() {
+    return Promise.all([listarMeusPedidos(), listarAutomoveis()])
+        .then(([pedidos, automoveis]) => ({ pedidos, automoveis }));
+}
+
+function Pedidos() {
+    const { dados, erro: erroCarga, recarregar } = useDados(buscarDados, INICIAL);
+    const { pedidos, automoveis } = dados;
 
     const [automovelId, setAutomovelId] = useState("");
-    const [editandoId, setEditandoId] = useState(null);
     const [dataInicio, setDataInicio] = useState("");
     const [dataFim, setDataFim] = useState("");
+    const [editandoId, setEditandoId] = useState(null);
 
     const [erro, setErro] = useState("");
     const [mensagem, setMensagem] = useState("");
 
-    async function carregarDados() {
-        try {
-            setErro("");
-
-            // Busca o cadastro do cliente pelo usuário logado
-            const respostaCliente = await fetch(
-                `${CLIENTES_URL}/usuario/${usuario._id}`
-            );
-
-            const dadosCliente = await respostaCliente.json();
-
-            if (!respostaCliente.ok) {
-                throw new Error(
-                    dadosCliente.mensagem || "Não foi possível buscar seu cadastro."
-                );
-            }
-
-            setCliente(dadosCliente);
-
-            // Busca os automóveis cadastrados
-            const dadosAutomoveis = await listarAutomoveis();
-            setAutomoveis(dadosAutomoveis);
-
-            // Busca os pedidos do cliente
-            const dadosPedidos = await listarPedidosCliente(
-                dadosCliente._id
-            );
-
-            setPedidos(dadosPedidos);
-        } catch (erro) {
-            setErro(erro.message);
-        }
+    function limparFormulario() {
+        setAutomovelId("");
+        setDataInicio("");
+        setDataFim("");
+        setEditandoId(null);
     }
-
-    useEffect(() => {
-        carregarDados();
-    }, [usuario._id]);
-
 
     async function enviarPedido(event) {
         event.preventDefault();
@@ -69,29 +42,20 @@ function Pedidos({ usuario }) {
         setMensagem("");
 
         try {
-            const dados = {
-                usuarioId: usuario._id,
-                automovelId,
-                dataInicio,
-                dataFim
-            };
+            const corpo = { automovelId, dataInicio, dataFim };
 
             if (editandoId) {
-                await atualizarPedido(editandoId, dados);
+                await atualizarPedido(editandoId, corpo);
                 setMensagem("Pedido atualizado com sucesso!");
             } else {
-                await criarPedido(dados);
+                await criarPedido(corpo);
                 setMensagem("Pedido enviado com sucesso!");
             }
 
-            setAutomovelId("");
-            setDataInicio("");
-            setDataFim("");
-            setEditandoId(null);
-
-            await carregarDados();
-        } catch (erro) {
-            setErro(erro.message);
+            limparFormulario();
+            recarregar();
+        } catch (e) {
+            setErro(e.message);
         }
     }
 
@@ -101,24 +65,11 @@ function Pedidos({ usuario }) {
         setDataInicio(pedido.dataInicio);
         setDataFim(pedido.dataFim);
 
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
     }
-
-    function cancelarEdicao() {
-        setEditandoId(null);
-        setAutomovelId("");
-        setDataInicio("");
-        setDataFim("");
-    }
-
 
     async function cancelar(id) {
-        if (!window.confirm("Deseja cancelar este pedido?")) {
-            return;
-        }
+        if (!window.confirm("Deseja cancelar este pedido?")) return;
 
         try {
             setErro("");
@@ -127,30 +78,17 @@ function Pedidos({ usuario }) {
             await cancelarPedido(id);
 
             setMensagem("Pedido cancelado com sucesso!");
-            await carregarDados();
-        } catch (erro) {
-            setErro(erro.message);
+            recarregar();
+        } catch (e) {
+            setErro(e.message);
         }
-    }
-
-    if (!cliente) {
-        return (
-            <section>
-                <h2>Pedidos de aluguel</h2>
-                {erro ? (
-                    <p>{erro}</p>
-                ) : (
-                    <p>Carregando cadastro do cliente...</p>
-                )}
-            </section>
-        );
     }
 
     return (
         <section>
-            <h2>Solicitar aluguel</h2>
+            <h2>{editandoId ? "Editar pedido" : "Solicitar aluguel"}</h2>
 
-            {erro && <p>{erro}</p>}
+            {(erro || erroCarga) && <p>{erro || erroCarga}</p>}
             {mensagem && <p>{mensagem}</p>}
 
             <form onSubmit={enviarPedido}>
@@ -158,47 +96,43 @@ function Pedidos({ usuario }) {
 
                 <select
                     value={automovelId}
-                    onChange={(event) => setAutomovelId(event.target.value)}
+                    onChange={(e) => setAutomovelId(e.target.value)}
                     required
                 >
                     <option value="">Selecione um automóvel</option>
 
                     {automoveis.map((automovel) => (
                         <option key={automovel._id} value={automovel._id}>
-                            {automovel.marca} {automovel.modelo} - {automovel.ano}
+                            {automovel.marca} {automovel.modelo} - {automovel.ano} ({automovel.placa})
                         </option>
                     ))}
                 </select>
 
                 <label>Data de início</label>
 
-                <input
-                    type="date"
-                    value={dataInicio}
-                    onChange={(event) => setDataInicio(event.target.value)}
-                    required
-                />
+                <input type="date" value={dataInicio}
+                    onChange={(e) => setDataInicio(e.target.value)} required />
 
                 <label>Data de término</label>
 
-                <input
-                    type="date"
-                    value={dataFim}
-                    onChange={(event) => setDataFim(event.target.value)}
-                    min={dataInicio || undefined}
-                    required
-                />
+                <input type="date" value={dataFim}
+                    onChange={(e) => setDataFim(e.target.value)}
+                    min={dataInicio || undefined} required />
 
                 <button type="submit" disabled={automoveis.length === 0}>
                     {editandoId ? "Salvar alterações" : "Enviar pedido"}
                 </button>
 
                 {editandoId && (
-                    <button type="button" onClick={cancelarEdicao}>
+                    <button type="button" onClick={limparFormulario}>
                         Cancelar edição
                     </button>
                 )}
             </form>
+
+            {automoveis.length === 0 && (
+                <p>Ainda não há automóveis cadastrados para alugar.</p>
+            )}
 
             <hr />
 
@@ -220,26 +154,29 @@ function Pedidos({ usuario }) {
                                     : "Automóvel não encontrado"}
                             </h3>
 
-                            <p>Início: {pedido.dataInicio}</p>
-                            <p>Término: {pedido.dataFim}</p>
-                            <p>Status: {pedido.status}</p>
+                            <p>Criado em: {formatarDataHora(pedido.dataCriacao)}</p>
+                            <p>Período: {formatarData(pedido.dataInicio)} a {formatarData(pedido.dataFim)}</p>
+                            <p>Status: <strong>{pedido.status}</strong></p>
 
-                            {pedido.status === "Em análise" && (
-                                <>
-                                    <button onClick={() => editar(pedido)}>
-                                        Editar pedido
-                                    </button>
-
-                                    <button onClick={() => cancelar(pedido._id)}>
-                                        Cancelar pedido
-                                    </button>
-                                </>
+                            {pedido.avaliacao && (
+                                <p>
+                                    Avaliação financeira ({pedido.avaliacao.parecer}) por{" "}
+                                    {pedido.avaliacao.agenteNome} em{" "}
+                                    {formatarDataHora(pedido.avaliacao.data)}:{" "}
+                                    {pedido.avaliacao.observacao}
+                                </p>
                             )}
 
-                            {pedido.parecer && (
-                                <p>
-                                    **Justificativa do agente:** {pedido.parecer}
-                                </p>
+                            {pedido.status === "Em análise" && (
+                                <button onClick={() => editar(pedido)}>
+                                    Editar pedido
+                                </button>
+                            )}
+
+                            {["Em análise", "Aprovado"].includes(pedido.status) && (
+                                <button onClick={() => cancelar(pedido._id)}>
+                                    Cancelar pedido
+                                </button>
                             )}
 
                             <hr />

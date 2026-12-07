@@ -1,59 +1,23 @@
+import { requisicao } from "./api";
 
-const API_URL = "http://localhost:3001/api/agentes";
-
-export async function listarAgentes() {
-  const resposta = await fetch(API_URL);
-  const resultado = await resposta.json();
-
-  if (!resposta.ok) {
-    throw new Error("Erro ao buscar agentes.");
-  }
-
-  return resultado;
+// Retorna o cadastro do agente logado ou null se ainda não existir.
+export async function buscarMeuCadastroAgente() {
+    try {
+        return await requisicao("/agentes/me");
+    } catch (erro) {
+        if (erro.status === 404) return null;
+        throw erro;
+    }
 }
 
-export async function cadastrarAgente(dados) {
-  const resposta = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(dados)
-  });
-
-  const resultado = await resposta.json();
-
-  if (!resposta.ok) {
-    throw new Error(resultado.mensagem || "Erro ao cadastrar agente.");
-  }
-
-  return resultado;
+export function cadastrarAgente(dados) {
+    return requisicao("/agentes", { metodo: "POST", corpo: dados });
 }
 
-export async function atualizarAgente(id, dados) {
-  const resposta = await fetch(`${API_URL}/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(dados)
-  });
-
-  const resultado = await resposta.json();
-
-  if (!resposta.ok) {
-    throw new Error(resultado.mensagem || "Erro ao atualizar agente.");
-  }
-
-  return resultado;
+export function atualizarAgente(dados) {
+    return requisicao("/agentes/me", { metodo: "PUT", corpo: dados });
 }
 
-export async function excluirAgente(id) {
-  const resposta = await fetch(`${API_URL}/${id}`, {
-    method: "DELETE"
-  });
-
-  const resultado = await resposta.json();
-
-  if (!resposta.ok) {
-    throw new Error(resultado.mensagem || "Erro ao excluir agente.");
-  }
-
-  return resultado;
+export function excluirAgente() {
+    return requisicao("/agentes/me", { metodo: "DELETE" });
 }

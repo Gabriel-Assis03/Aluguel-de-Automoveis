@@ -59,7 +59,8 @@ function Cadastro({ irParaLogin }) {
                 <input
                     name="senha"
                     type="password"
-                    placeholder="Senha"
+                    placeholder="Senha (mínimo 6 caracteres)"
+                    minLength={6}
                     value={form.senha}
                     onChange={handleChange}
                     required

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { realizarLogin } from "../services/authService";
+import { salvarSessao } from "../services/api";
 
 function Login({ aoEntrar, irParaCadastro }) {
 
@@ -16,10 +17,7 @@ function Login({ aoEntrar, irParaCadastro }) {
                 senha
             });
 
-            localStorage.setItem(
-                "usuario",
-                JSON.stringify(resultado.usuario)
-            );
+            salvarSessao(resultado);
 
             aoEntrar(resultado.usuario);
 

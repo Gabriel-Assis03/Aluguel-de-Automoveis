@@ -1,6 +1,5 @@
-
-const { getDB } = require("../config/database");
 const { ObjectId } = require("mongodb");
+const { getDB } = require("../config/database");
 
 const colecao = "contratos";
 
@@ -19,9 +18,13 @@ class Contrato {
         });
     }
 
-    static async listarTodos() {
+    static async listarPorBanco(bancoId) {
         const db = getDB();
-        return await db.collection(colecao).find().toArray();
+
+        return await db.collection(colecao)
+            .find({ bancoId })
+            .sort({ dataCriacao: -1 })
+            .toArray();
     }
 
     static async listarPorPedido(pedidoId) {
@@ -30,6 +33,12 @@ class Contrato {
         return await db.collection(colecao)
             .find({ pedidoId })
             .toArray();
+    }
+
+    static async buscarPorId(id) {
+        const db = getDB();
+
+        return await db.collection(colecao).findOne({ _id: new ObjectId(id) });
     }
 
     static async atualizarSituacao(id, situacao) {

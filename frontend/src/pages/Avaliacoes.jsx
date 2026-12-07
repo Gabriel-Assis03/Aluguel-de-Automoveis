@@ -1,142 +1,115 @@
+import { useState } from "react";
 
-import { useEffect, useState } from "react";
-
+import { useDados } from "../hooks/useDados";
 import {
-  listarPedidosPendentes,
-  avaliarPedido
+    listarPedidosPendentes,
+    avaliarPedido
 } from "../services/pedidosService";
+import {
+    formatarCpf,
+    formatarData,
+    formatarDataHora,
+    formatarMoeda
+} from "../utils/formatar";
 
-import { listarAutomoveis } from "../services/automoveisService";
+function Avaliacoes({ versao, aoAlterar }) {
+    const { dados: pedidos, erro: erroCarga, recarregar } =
+        useDados(listarPedidosPendentes, [], versao);
 
-function Avaliacoes({ usuario }) {
-  const [pedidos, setPedidos] = useState([]);
-  const [automoveis, setAutomoveis] = useState([]);
-  const [observacoes, setObservacoes] = useState({});
-  const [erro, setErro] = useState("");
-  const [mensagem, setMensagem] = useState("");
+    const [observacoes, setObservacoes] = useState({});
+    const [erro, setErro] = useState("");
+    const [mensagem, setMensagem] = useState("");
 
-  async function carregarDados() {
-    try {
-      setErro("");
+    async function realizarAvaliacao(pedidoId, parecer) {
+        const observacao = observacoes[pedidoId]?.trim();
 
-      const [dadosPedidos, dadosAutomoveis] = await Promise.all([
-        listarPedidosPendentes(),
-        listarAutomoveis()
-      ]);
+        if (!observacao) {
+            setErro("Informe uma justificativa para a avaliação.");
+            return;
+        }
 
-      setPedidos(dadosPedidos);
-      setAutomoveis(dadosAutomoveis);
-    } catch (erro) {
-      setErro(erro.message);
+        try {
+            setErro("");
+            setMensagem("");
+
+            const resultado = await avaliarPedido(pedidoId, { parecer, observacao });
+
+            setMensagem(resultado.mensagem);
+            setObservacoes((anterior) => ({ ...anterior, [pedidoId]: "" }));
+
+            recarregar();
+            aoAlterar();
+        } catch (e) {
+            setErro(e.message);
+        }
     }
-  }
 
-  useEffect(() => {
-    carregarDados();
-  }, []);
+    return (
+        <section>
+            <h2>Avaliação financeira dos pedidos</h2>
 
-  async function realizarAvaliacao(pedidoId, status) {
-    const observacao = observacoes[pedidoId]?.trim();
+            {(erro || erroCarga) && <p>{erro || erroCarga}</p>}
+            {mensagem && <p>{mensagem}</p>}
 
-    if (!observacao) {
-      setErro("Informe uma justificativa para a avaliação.");
-      return;
-    }
+            {pedidos.length === 0 ? (
+                <p>Não existem pedidos pendentes de avaliação.</p>
+            ) : (
+                pedidos.map((pedido) => (
+                    <article key={pedido._id}>
+                        <h3>Pedido de {pedido.cliente?.nome || "cliente não encontrado"}</h3>
 
-    try {
-      setErro("");
-      setMensagem("");
+                        {pedido.cliente && (
+                            <>
+                                <p>CPF: {formatarCpf(pedido.cliente.cpf)} | Profissão: {pedido.cliente.profissao}</p>
+                                <p>
+                                    Renda total: <strong>{formatarMoeda(pedido.cliente.rendaTotal)}</strong>
+                                </p>
+                                {pedido.cliente.vinculosEmpregaticios.map((v, i) => (
+                                    <p key={i}>• {v.empregador}: {formatarMoeda(v.rendimento)}</p>
+                                ))}
+                            </>
+                        )}
 
-      const resultado = await avaliarPedido(pedidoId, {
-        status,
-        observacao,
-        agenteId: usuario._id
-      });
+                        <p>
+                            Automóvel:{" "}
+                            {pedido.automovel
+                                ? `${pedido.automovel.marca} ${pedido.automovel.modelo} (${pedido.automovel.placa})`
+                                : "Não encontrado"}
+                        </p>
 
-      setMensagem(resultado.mensagem);
+                        <p>Período: {formatarData(pedido.dataInicio)} a {formatarData(pedido.dataFim)}</p>
+                        <p>Criado em: {formatarDataHora(pedido.dataCriacao)}</p>
+                        <p>Status: {pedido.status}</p>
 
-      setObservacoes((anterior) => ({
-        ...anterior,
-        [pedidoId]: ""
-      }));
+                        <label>Justificativa da avaliação</label>
 
-      await carregarDados();
-    } catch (erro) {
-      setErro(erro.message);
-    }
-  }
+                        <textarea
+                            value={observacoes[pedido._id] || ""}
+                            onChange={(event) =>
+                                setObservacoes((anterior) => ({
+                                    ...anterior,
+                                    [pedido._id]: event.target.value
+                                }))
+                            }
+                            placeholder="Descreva o motivo da aprovação ou reprovação..."
+                        />
 
-  return (
-    <section>
-      <h2>Avaliação financeira dos pedidos</h2>
+                        <div>
+                            <button onClick={() => realizarAvaliacao(pedido._id, "Aprovado")}>
+                                Aprovar
+                            </button>
 
-      {erro && <p>{erro}</p>}
-      {mensagem && <p>{mensagem}</p>}
+                            <button onClick={() => realizarAvaliacao(pedido._id, "Reprovado")}>
+                                Reprovar
+                            </button>
+                        </div>
 
-      {pedidos.length === 0 ? (
-        <p>Não existem pedidos pendentes de avaliação.</p>
-      ) : (
-        pedidos.map((pedido) => {
-          const automovel = automoveis.find(
-            (item) => item._id === pedido.automovelId
-          );
-
-          return (
-            <article key={pedido._id}>
-              <h3>Pedido #{pedido._id}</h3>
-
-              <p>
-                Cliente: {pedido.clienteId}
-              </p>
-
-              <p>
-                Automóvel: {automovel
-                  ? `${automovel.marca} ${automovel.modelo}`
-                  : "Não encontrado"}
-              </p>
-
-              <p>Início: {pedido.dataInicio}</p>
-              <p>Término: {pedido.dataFim}</p>
-              <p>Status: {pedido.status}</p>
-
-              <label>Justificativa da avaliação</label>
-
-              <textarea
-                value={observacoes[pedido._id] || ""}
-                onChange={(event) =>
-                  setObservacoes((anterior) => ({
-                    ...anterior,
-                    [pedido._id]: event.target.value
-                  }))
-                }
-                placeholder="Descreva o motivo da aprovação ou reprovação..."
-              />
-
-              <div>
-                <button
-                  onClick={() =>
-                    realizarAvaliacao(pedido._id, "Aprovado")
-                  }
-                >
-                  Aprovar
-                </button>
-
-                <button
-                  onClick={() =>
-                    realizarAvaliacao(pedido._id, "Reprovado")
-                  }
-                >
-                  Reprovar
-                </button>
-              </div>
-
-              <hr />
-            </article>
-          );
-        })
-      )}
-    </section>
-  );
+                        <hr />
+                    </article>
+                ))
+            )}
+        </section>
+    );
 }
 
 export default Avaliacoes;

@@ -1,231 +1,143 @@
+import { useState } from "react";
 
-import { useEffect, useState } from "react";
+import { useDados } from "../hooks/useDados";
 import {
-  listarAutomoveis,
-  cadastrarAutomovel,
-  atualizarAutomovel,
-  excluirAutomovel
+    listarMeusAutomoveis,
+    cadastrarAutomovel,
+    atualizarAutomovel,
+    excluirAutomovel
 } from "../services/automoveisService";
 
-function Automoveis() {
-  const [automoveis, setAutomoveis] = useState([]);
-  const [editandoId, setEditandoId] = useState(null);
-  const [erro, setErro] = useState("");
-
-  const formularioInicial = {
+const FORMULARIO_INICIAL = {
     marca: "",
     modelo: "",
     ano: "",
     placa: "",
-    matricula: "",
-    proprietario: {
-      tipo: "empresa",
-      identificador: ""
+    matricula: ""
+};
+
+// Gerenciamento dos automóveis do próprio usuário (cliente, empresa ou banco).
+function Automoveis() {
+    const { dados: automoveis, erro: erroCarga, recarregar } =
+        useDados(listarMeusAutomoveis, []);
+
+    const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
+    const [editandoId, setEditandoId] = useState(null);
+    const [erro, setErro] = useState("");
+
+    function alterarCampo(event) {
+        const { name, value } = event.target;
+        setFormulario({ ...formulario, [name]: value });
     }
-  };
 
-  const [formulario, setFormulario] = useState(formularioInicial);
+    async function salvarAutomovel(event) {
+        event.preventDefault();
+        setErro("");
 
-  async function carregarAutomoveis() {
-    try {
-      const dados = await listarAutomoveis();
-      setAutomoveis(dados);
-    } catch (erro) {
-      setErro(erro.message);
-    }
-  }
+        try {
+            const dados = { ...formulario, ano: Number(formulario.ano) };
 
-  useEffect(() => {
-    carregarAutomoveis();
-  }, []);
+            if (editandoId) {
+                await atualizarAutomovel(editandoId, dados);
+            } else {
+                await cadastrarAutomovel(dados);
+            }
 
-  function alterarCampo(event) {
-    const { name, value } = event.target;
-
-    if (name === "tipo" || name === "identificador") {
-      setFormulario({
-        ...formulario,
-        proprietario: {
-          ...formulario.proprietario,
-          [name]: value
+            setFormulario(FORMULARIO_INICIAL);
+            setEditandoId(null);
+            recarregar();
+        } catch (e) {
+            setErro(e.message);
         }
-      });
-    } else {
-      setFormulario({
-        ...formulario,
-        [name]: value
-      });
     }
-  }
 
-  async function salvarAutomovel(event) {
-    event.preventDefault();
-    setErro("");
-
-    try {
-      if (editandoId) {
-        await atualizarAutomovel(editandoId, {
-          ...formulario,
-          ano: Number(formulario.ano)
+    function editarAutomovel(automovel) {
+        setFormulario({
+            marca: automovel.marca,
+            modelo: automovel.modelo,
+            ano: automovel.ano,
+            placa: automovel.placa,
+            matricula: automovel.matricula
         });
-      } else {
-        await cadastrarAutomovel({
-          ...formulario,
-          ano: Number(formulario.ano)
-        });
-      }
-
-      setFormulario(formularioInicial);
-      setEditandoId(null);
-      carregarAutomoveis();
-    } catch (erro) {
-      setErro(erro.message);
+        setEditandoId(automovel._id);
     }
-  }
 
-  function editarAutomovel(automovel) {
-    setFormulario({
-      marca: automovel.marca,
-      modelo: automovel.modelo,
-      ano: automovel.ano,
-      placa: automovel.placa,
-      matricula: automovel.matricula,
-      proprietario: automovel.proprietario
-    });
+    async function removerAutomovel(id) {
+        if (!window.confirm("Deseja realmente excluir este automóvel?")) return;
 
-    setEditandoId(automovel._id);
-  }
+        try {
+            setErro("");
+            await excluirAutomovel(id);
+            recarregar();
+        } catch (e) {
+            setErro(e.message);
+        }
+    }
 
-  async function removerAutomovel(id) {
-    const confirmar = window.confirm(
-      "Deseja realmente excluir este automóvel?"
+    function cancelarEdicao() {
+        setFormulario(FORMULARIO_INICIAL);
+        setEditandoId(null);
+    }
+
+    return (
+        <section>
+            <h2>Meus automóveis</h2>
+
+            {(erro || erroCarga) && <p>{erro || erroCarga}</p>}
+
+            <h3>{editandoId ? "Editar automóvel" : "Cadastrar automóvel"}</h3>
+
+            <form onSubmit={salvarAutomovel}>
+                <input name="marca" placeholder="Marca"
+                    value={formulario.marca} onChange={alterarCampo} required />
+
+                <input name="modelo" placeholder="Modelo"
+                    value={formulario.modelo} onChange={alterarCampo} required />
+
+                <input name="ano" type="number" placeholder="Ano"
+                    value={formulario.ano} onChange={alterarCampo} required />
+
+                <input name="placa" placeholder="Placa"
+                    value={formulario.placa} onChange={alterarCampo} required />
+
+                <input name="matricula" placeholder="Matrícula / identificador do veículo"
+                    value={formulario.matricula} onChange={alterarCampo} required />
+
+                <button type="submit">
+                    {editandoId ? "Salvar alterações" : "Cadastrar automóvel"}
+                </button>
+
+                {editandoId && (
+                    <button type="button" onClick={cancelarEdicao}>
+                        Cancelar edição
+                    </button>
+                )}
+            </form>
+
+            <h3>Automóveis cadastrados</h3>
+
+            {automoveis.length === 0 ? (
+                <p>Nenhum automóvel cadastrado.</p>
+            ) : (
+                automoveis.map((automovel) => (
+                    <div key={automovel._id}>
+                        <h4>{automovel.marca} {automovel.modelo}</h4>
+                        <p>Ano: {automovel.ano}</p>
+                        <p>Placa: {automovel.placa}</p>
+                        <p>Matrícula: {automovel.matricula}</p>
+
+                        <button onClick={() => editarAutomovel(automovel)}>
+                            Editar
+                        </button>
+
+                        <button onClick={() => removerAutomovel(automovel._id)}>
+                            Excluir
+                        </button>
+                    </div>
+                ))
+            )}
+        </section>
     );
-
-    if (!confirmar) return;
-
-    try {
-      await excluirAutomovel(id);
-      carregarAutomoveis();
-    } catch (erro) {
-      setErro(erro.message);
-    }
-  }
-
-  function cancelarEdicao() {
-    setFormulario(formularioInicial);
-    setEditandoId(null);
-  }
-
-  return (
-    <div>
-      <h1>Gerenciamento de Automóveis</h1>
-
-      <h2>{editandoId ? "Editar automóvel" : "Cadastrar automóvel"}</h2>
-
-      {erro && <p>{erro}</p>}
-
-      <form onSubmit={salvarAutomovel}>
-        <input
-          name="marca"
-          placeholder="Marca"
-          value={formulario.marca}
-          onChange={alterarCampo}
-          required
-        />
-
-        <input
-          name="modelo"
-          placeholder="Modelo"
-          value={formulario.modelo}
-          onChange={alterarCampo}
-          required
-        />
-
-        <input
-          name="ano"
-          type="number"
-          placeholder="Ano"
-          value={formulario.ano}
-          onChange={alterarCampo}
-          required
-        />
-
-        <input
-          name="placa"
-          placeholder="Placa"
-          value={formulario.placa}
-          onChange={alterarCampo}
-          required
-        />
-
-        <input
-          name="matricula"
-          placeholder="Matrícula"
-          value={formulario.matricula}
-          onChange={alterarCampo}
-          required
-        />
-
-        <label>Tipo de proprietário</label>
-
-        <select
-          name="tipo"
-          value={formulario.proprietario.tipo}
-          onChange={alterarCampo}
-        >
-          <option value="cliente">Cliente</option>
-          <option value="empresa">Empresa</option>
-          <option value="banco">Banco</option>
-        </select>
-
-        <input
-          name="identificador"
-          placeholder="Identificador do proprietário"
-          value={formulario.proprietario.identificador}
-          onChange={alterarCampo}
-          required
-        />
-
-        <button type="submit">
-          {editandoId ? "Salvar alterações" : "Cadastrar automóvel"}
-        </button>
-
-        {editandoId && (
-          <button type="button" onClick={cancelarEdicao}>
-            Cancelar edição
-          </button>
-        )}
-      </form>
-
-      <h2>Automóveis cadastrados</h2>
-
-      {automoveis.length === 0 ? (
-        <p>Nenhum automóvel cadastrado.</p>
-      ) : (
-        automoveis.map((automovel) => (
-          <div key={automovel._id}>
-            <h3>{automovel.marca} {automovel.modelo}</h3>
-
-            <p>Ano: {automovel.ano}</p>
-            <p>Placa: {automovel.placa}</p>
-            <p>Matrícula: {automovel.matricula}</p>
-            <p>
-              Proprietário: {automovel.proprietario.tipo} -{" "}
-              {automovel.proprietario.identificador}
-            </p>
-
-            <button onClick={() => editarAutomovel(automovel)}>
-              Editar
-            </button>
-
-            <button onClick={() => removerAutomovel(automovel._id)}>
-              Excluir
-            </button>
-          </div>
-        ))
-      )}
-    </div>
-  );
 }
 
 export default Automoveis;

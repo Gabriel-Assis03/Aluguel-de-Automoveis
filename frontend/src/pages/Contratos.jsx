@@ -1,194 +1,134 @@
+import { useState } from "react";
 
-import { useEffect, useState } from "react";
-
+import { useDados } from "../hooks/useDados";
 import {
     listarContratos,
     criarContrato,
     atualizarSituacaoContrato
 } from "../services/contratosService";
-
-import { listarAgentes } from "../services/agentesService";
 import { listarPedidosAprovados } from "../services/pedidosService";
+import { formatarDataHora, formatarMoeda } from "../utils/formatar";
 
-function Contratos() {
+const FORMULARIO_INICIAL = { pedidoId: "", valorFinanciado: "", prazo: "" };
 
-    const [contratos, setContratos] = useState([]);
-    const [bancos, setBancos] = useState([]);
-    const [pedidos, setPedidos] = useState([]);
+function Contratos({ agente, versao, aoAlterar }) {
+    const ehBanco = agente.tipo === "banco";
 
-    const [formulario, setFormulario] = useState({
-        pedidoId: "",
-        bancoId: "",
-        valorFinanciado: "",
-        prazo: ""
-    });
+    const { dados: contratos, erro: erroContratos, recarregar: recarregarContratos } =
+        useDados(listarContratos, [], versao);
 
-    async function carregarDados() {
-        try {
-            const [listaContratos, listaAgentes, listaPedidos] =
-                await Promise.all([
-                    listarContratos(),
-                    listarAgentes(),
-                    listarPedidosAprovados()
-                ]);
+    const { dados: pedidos, erro: erroPedidos, recarregar: recarregarPedidos } =
+        useDados(listarPedidosAprovados, [], versao);
 
-            setContratos(listaContratos);
-            setBancos(listaAgentes.filter(agente => agente.tipo === "banco"));
-            setPedidos(listaPedidos);
-        } catch (erro) {
-            alert("Erro ao carregar dados: " + erro.message);
-        }
-    }
-
-    useEffect(() => {
-        carregarDados();
-    }, []);
+    const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
+    const [erro, setErro] = useState("");
+    const [mensagem, setMensagem] = useState("");
 
     function atualizarCampo(e) {
-        setFormulario({
-            ...formulario,
-            [e.target.name]: e.target.value
-        });
+        setFormulario({ ...formulario, [e.target.name]: e.target.value });
     }
 
     async function cadastrar(e) {
         e.preventDefault();
+        setErro("");
+        setMensagem("");
 
         try {
             await criarContrato(formulario);
 
-            alert("Contrato criado com sucesso!");
+            setMensagem("Contrato criado com sucesso!");
+            setFormulario(FORMULARIO_INICIAL);
 
-            setFormulario({
-                pedidoId: "",
-                bancoId: "",
-                valorFinanciado: "",
-                prazo: ""
-            });
-
-            carregarDados();
-
-        } catch (erro) {
-            alert(erro.message);
+            recarregarContratos();
+            recarregarPedidos();
+            aoAlterar();
+        } catch (error) {
+            setErro(error.message);
         }
     }
 
     async function alterarSituacao(id, situacao) {
         try {
+            setErro("");
             await atualizarSituacaoContrato(id, situacao);
-            carregarDados();
-        } catch (erro) {
-            alert(erro.message);
+            recarregarContratos();
+        } catch (error) {
+            setErro(error.message);
         }
+    }
+
+    if (!ehBanco) {
+        return (
+            <section>
+                <h2>Contratos de crédito</h2>
+                <p>Somente agentes do tipo banco podem conceder contratos de crédito.</p>
+            </section>
+        );
     }
 
     return (
         <section>
-            <h2>Contratos de Crédito</h2>
+            <h2>Contratos de crédito</h2>
 
-            <h3>Cadastrar contrato</h3>
+            {(erro || erroContratos || erroPedidos) && (
+                <p>{erro || erroContratos || erroPedidos}</p>
+            )}
+            {mensagem && <p>{mensagem}</p>}
+
+            <h3>Conceder contrato</h3>
 
             <form onSubmit={cadastrar}>
+                <label>Pedido aprovado</label>
 
-                <label>Pedido aprovado:</label>
-                <select
-                    name="pedidoId"
-                    value={formulario.pedidoId}
-                    onChange={atualizarCampo}
-                    required
-                >
+                <select name="pedidoId" value={formulario.pedidoId}
+                    onChange={atualizarCampo} required>
                     <option value="">Selecione um pedido</option>
 
-                    {pedidos.map(pedido => (
+                    {pedidos.map((pedido) => (
                         <option key={pedido._id} value={pedido._id}>
-                            Pedido {pedido._id}
+                            {pedido.cliente?.nome || "Cliente"} -{" "}
+                            {pedido.automovel
+                                ? `${pedido.automovel.marca} ${pedido.automovel.modelo}`
+                                : "automóvel"}
                         </option>
                     ))}
                 </select>
 
-                <br /><br />
+                <label>Valor financiado</label>
+                <input type="number" name="valorFinanciado"
+                    value={formulario.valorFinanciado} onChange={atualizarCampo}
+                    min="0.01" step="0.01" required />
 
-                <label>Banco:</label>
-                <select
-                    name="bancoId"
-                    value={formulario.bancoId}
-                    onChange={atualizarCampo}
-                    required
-                >
-                    <option value="">Selecione um banco</option>
+                <label>Prazo (meses)</label>
+                <input type="number" name="prazo"
+                    value={formulario.prazo} onChange={atualizarCampo}
+                    min="1" required />
 
-                    {bancos.map(banco => (
-                        <option key={banco._id} value={banco._id}>
-                            {banco.nome}
-                        </option>
-                    ))}
-                </select>
-
-                <br /><br />
-
-                <label>Valor financiado:</label>
-                <input
-                    type="number"
-                    name="valorFinanciado"
-                    value={formulario.valorFinanciado}
-                    onChange={atualizarCampo}
-                    min="0.01"
-                    step="0.01"
-                    required
-                />
-
-                <br /><br />
-
-                <label>Prazo (meses):</label>
-                <input
-                    type="number"
-                    name="prazo"
-                    value={formulario.prazo}
-                    onChange={atualizarCampo}
-                    min="1"
-                    required
-                />
-
-                <br /><br />
-
-                <button type="submit">Cadastrar contrato</button>
+                <button type="submit">Conceder contrato</button>
             </form>
 
             <hr />
 
-            <h3>Contratos cadastrados</h3>
+            <h3>Meus contratos</h3>
 
             {contratos.length === 0 ? (
-                <p>Nenhum contrato cadastrado.</p>
+                <p>Nenhum contrato concedido.</p>
             ) : (
-                contratos.map(contrato => (
+                contratos.map((contrato) => (
                     <article key={contrato._id}>
                         <p><strong>Pedido:</strong> {contrato.pedidoId}</p>
-                        <p><strong>Banco:</strong> {contrato.bancoId}</p>
-                        <p>
-                            <strong>Valor:</strong>{" "}
-                            R$ {Number(contrato.valorFinanciado).toFixed(2)}
-                        </p>
+                        <p><strong>Valor:</strong> {formatarMoeda(contrato.valorFinanciado)}</p>
                         <p><strong>Prazo:</strong> {contrato.prazo} meses</p>
                         <p><strong>Situação:</strong> {contrato.situacao}</p>
+                        <p><strong>Criado em:</strong> {formatarDataHora(contrato.dataCriacao)}</p>
 
                         {contrato.situacao === "Ativo" && (
                             <>
-                                <button
-                                    onClick={() => alterarSituacao(
-                                        contrato._id,
-                                        "Encerrado"
-                                    )}
-                                >
+                                <button onClick={() => alterarSituacao(contrato._id, "Encerrado")}>
                                     Encerrar contrato
                                 </button>
 
-                                <button
-                                    onClick={() => alterarSituacao(
-                                        contrato._id,
-                                        "Cancelado"
-                                    )}
-                                >
+                                <button onClick={() => alterarSituacao(contrato._id, "Cancelado")}>
                                     Cancelar contrato
                                 </button>
                             </>

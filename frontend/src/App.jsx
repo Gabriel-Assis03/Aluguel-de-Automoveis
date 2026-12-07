@@ -1,25 +1,28 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Login from "./pages/Login";
 import Cadastro from "./pages/Cadastro";
-import Clientes from "./pages/Clientes";
-import Automoveis from "./pages/Automoveis";
-import Agentes from "./pages/Agentes";
-import Pedidos from "./pages/Pedidos";
-import Avaliacoes from "./pages/Avaliacoes";
-import Contratos from "./pages/Contratos";
+import AreaCliente from "./pages/AreaCliente";
+import AreaAgente from "./pages/AreaAgente";
+import { limparSessao, lerUsuarioSalvo } from "./services/api";
 
 function App() {
     const [tela, setTela] = useState("login");
+    const [usuario, setUsuario] = useState(lerUsuarioSalvo);
 
-    const [usuario, setUsuario] = useState(() => {
-        const salvo = localStorage.getItem("usuario");
-        return salvo ? JSON.parse(salvo) : null;
-    });
+    // Token expirado/inválido: volta para o login.
+    useEffect(() => {
+        function aoExpirar() {
+            setUsuario(null);
+            setTela("login");
+        }
+
+        window.addEventListener("sessao-expirada", aoExpirar);
+        return () => window.removeEventListener("sessao-expirada", aoExpirar);
+    }, []);
 
     function sair() {
-        localStorage.removeItem("usuario");
+        limparSessao();
         setUsuario(null);
         setTela("login");
     }
@@ -41,34 +44,9 @@ function App() {
 
             <p>Perfil: {usuario.perfil}</p>
 
-            {usuario.perfil === "cliente" && (
-                <>
-                    <Clientes />
+            {usuario.perfil === "cliente" ? <AreaCliente /> : <AreaAgente />}
 
-                    <hr />
-
-                    <Pedidos usuario={usuario} />
-                </>
-            )}
-
-            {usuario.perfil === "agente" && (
-                <>
-                    <h2>Área do Agente</h2>
-
-                    <Agentes />
-
-                    <hr />
-
-                    <Automoveis />
-
-                    <hr />
-
-                    <Avaliacoes usuario={usuario} />
-                    
-                    <hr />
-                    <Contratos />
-                </>
-            )}
+            <hr />
 
             <button onClick={sair}>
                 Sair
